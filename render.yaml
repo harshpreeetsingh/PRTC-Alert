@@ -1,0 +1,10 @@
+services:
+  - type: web
+    name: prtc-alert
+    runtime: docker
+    plan: free
+    dockerfilePath: ./Dockerfile
+    healthCheckPath: /api/health
+    envVars:
+      - key: PRTC_POLL_SECONDS
+        value: "3600"
