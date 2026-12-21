@@ -1,0 +1,7 @@
+[
+  {"name":"Punjab Transport Department","url":"https://punjabtransport.org/","tier":1,"kind":"official"},
+  {"name":"PRTC","url":"https://www.pepsurtc.com/","tier":1,"kind":"official"},
+  {"name":"The Tribune Punjab","url":"https://www.tribuneindia.com/news/punjab","tier":2,"kind":"news"},
+  {"name":"Hindustan Times Chandigarh","url":"https://www.hindustantimes.com/cities/chandigarh-news","tier":2,"kind":"news"},
+  {"name":"Times of India Punjab","url":"https://timesofindia.indiatimes.com/city/chandigarh","tier":2,"kind":"news"}
+]
