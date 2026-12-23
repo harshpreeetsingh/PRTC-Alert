@@ -1,0 +1,30 @@
+name: Punjab bus alerts
+on:
+  schedule:
+    - cron: '17,47 * * * *'
+  workflow_dispatch:
+permissions:
+  contents: read
+concurrency:
+  group: bus-alerts
+  cancel-in-progress: false
+jobs:
+  news:
+    runs-on: ubuntu-latest
+    timeout-minutes: 6
+    steps:
+      - uses: actions/checkout@v6
+        with:
+          persist-credentials: false
+      - uses: actions/cache/restore@v5
+        with:
+          path: sent.json
+          key: prtc-news-${{ github.run_id }}-${{ github.run_attempt }}
+          restore-keys: prtc-news-
+      - run: python3 alerts.py
+        env:
+          NTFY_TOPIC: ${{ secrets.NTFY_TOPIC }}
+      - uses: actions/cache/save@v5
+        with:
+          path: sent.json
+          key: prtc-news-${{ github.run_id }}-${{ github.run_attempt }}
