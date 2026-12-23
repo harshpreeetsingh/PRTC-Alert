@@ -4,7 +4,7 @@ on:
     - cron: '17,47 * * * *'
   workflow_dispatch:
 permissions:
-  contents: read
+  contents: write
 concurrency:
   group: bus-alerts
   cancel-in-progress: false
@@ -14,9 +14,18 @@ jobs:
     timeout-minutes: 6
     steps:
       - uses: actions/checkout@v6
-        with:
-          persist-credentials: false
       - run: python3 edge/publish.py
-        env:
-          FEED_SECRET: ${{ secrets.FEED_SECRET }}
-          FEED_ORIGIN: ${{ vars.PUSH_ORIGIN }}
+      - name: Publish public snapshot
+        run: |
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          if git ls-remote --exit-code origin refs/heads/public-feed; then
+            git fetch --depth=1 origin public-feed
+            parent="-p $(git rev-parse FETCH_HEAD)"
+          else
+            parent=""
+          fi
+          blob=$(git hash-object -w reports.json)
+          tree=$(printf "100644 blob %s\treports.json\n" "$blob" | git mktree)
+          commit=$(git commit-tree "$tree" $parent -m "Refresh public reports")
+          git push origin "$commit:refs/heads/public-feed"
