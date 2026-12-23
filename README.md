@@ -4,6 +4,12 @@
 
 A simple app for Punjab commuters. It lists news reports about PRTC, PUNBUS and Punjab Roadways disruptions.
 
+![Example showing how to check delivery on this device](.github/demo.svg)
+
+On iPhone, launch the site from your Home Screen first. Enable alerts, then reopen **Alerts** and choose **Send test**. If nothing appears, check browser permission and system notification settings before retrying after one minute. A test confirms delivery only. Check travel reports with your depot.
+
+[Project banner](.github/banner.png) · [Portfolio](https://harshpreeetsingh.github.io/Fieldwork/portfolio.html)
+
 ## How it works
 
 The poller reads Google News RSS searches. The app shows the latest successful snapshot and source links, with a warning after two hours. A static preview has no feed. Saved routes stay in this browser. Alerts cover all Punjab. Route-specific delivery and automatic verification are not implemented. Run `python3 test_alert.py` for the offline checks.
