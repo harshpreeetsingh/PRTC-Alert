@@ -1,0 +1,84 @@
+import {DurableObject} from 'cloudflare:workers'
+import {buildPushPayload} from '@block65/webcrypto-web-push'
+
+
+const json=(data,status=200)=>Response.json(data,{status,headers:{'Cache-Control':'no-store','X-Content-Type-Options':'nosniff'}})
+const b64=buf=>btoa(String.fromCharCode(...new Uint8Array(buf))).replaceAll('+','-').replaceAll('/','_').replaceAll('=','')
+const provider=/^https:\/\/(fcm\.googleapis\.com|updates\.push\.services\.mozilla\.com|web\.push\.apple\.com)\/[!-~]{10,2048}$/
+const fresh=item=>Date.now()-Date.parse(item.published)<43200000 && Date.parse(item.published)<=Date.now()
+export class Alerts extends DurableObject {
+ constructor(ctx,env){
+  super(ctx,env)
+  this.store=ctx.storage
+  this.writes=0
+  this.minute=0
+  ctx.blockConcurrencyWhile(async()=>{
+   this.vapid=await this.store.get('vapid')
+   if(!this.vapid){
+    const keys=await crypto.subtle.generateKey({name:'ECDSA',namedCurve:'P-256'},true,['sign','verify'])
+    this.vapid={publicKey:b64(await crypto.subtle.exportKey('raw',keys.publicKey)),privateKey:(await crypto.subtle.exportKey('jwk',keys.privateKey)).d}
+    await this.store.put('vapid',this.vapid)
+   }
+   await this.store.deleteAlarm()
+  })
+ }
+ async notify(sub,data,origin){
+  const init=await buildPushPayload({data,options:{ttl:3600}},sub,{...this.vapid,subject:origin})
+  const res=await fetch(sub.endpoint,{...init,redirect:'error',signal:AbortSignal.timeout(6000)})
+  return res.status
+ }
+ async deliver(snapshot){
+  await this.store.put('news',snapshot)
+  const devices=await this.store.list({prefix:'device:'})
+  for(const [id,entry] of devices){
+   const items=snapshot.incidents.filter(i=>i.notify&&fresh(i)&&Date.parse(i.published)>=entry.since&&!entry.seen.includes(i.title))
+   if(!items.length)continue
+   try{
+    const status=await this.notify(entry.sub,'Unverified · '+items[0].title+' · '+items[0].sources[0].name,entry.origin)
+    await this.store.transaction(async tx=>{
+     if((await tx.get(id))?.since!==entry.since)return
+     if(status===404||status===410)await tx.delete(id)
+     else if(status>=200&&status<300)await tx.put(id,{...entry,seen:entry.seen.concat(items.map(i=>i.title)).slice(-64)})
+    })
+   }catch{console.warn('Notification deferred')}
+  }
+ }
+ async fetch(req){
+  const {pathname,origin}=new URL(req.url)
+  if(pathname==='/api/feed'&&req.method==='POST'){
+   if(!this.env.FEED_SECRET||req.headers.get('Authorization')!=='Bearer '+this.env.FEED_SECRET)return json({},403)
+   const snapshot=await req.json()
+   if(!Array.isArray(snapshot.incidents)||snapshot.incidents.length>50||!(Math.abs(Date.now()-Date.parse(snapshot.updated))<1800000))return json({},400)
+   await this.deliver(snapshot)
+   return json({ok:true,count:snapshot.incidents.length})
+  }
+  if(req.method==='GET'){
+   if(pathname==='/api/push')return json({key:this.vapid.publicKey})
+   if(pathname==='/api/incidents'){
+    const data=await this.store.get('news')
+    return data?json(data):json({available:false},503)
+   }
+   return json({},404)
+  }
+  if(req.method!=='POST'||!['/api/subscribe','/api/unsubscribe'].includes(pathname))return json({},404)
+  if(req.headers.get('Origin')!==origin||req.headers.get('Content-Type')!=='application/json')return json({},403)
+  if(!Number(req.headers.get('Content-Length'))||Number(req.headers.get('Content-Length'))>4096)return json({},413)
+  const minute=Math.floor(Date.now()/60000)
+  if(minute!==this.minute){this.minute=minute;this.writes=0}
+  if(++this.writes>30)return json({},429)
+  const sub=await req.json().catch(()=>null)
+  if(typeof sub?.endpoint!=='string'||!provider.test(sub.endpoint))return json({},400)
+  const id='device:'+b64(await crypto.subtle.digest('SHA-256',new TextEncoder().encode(sub.endpoint)))
+  if(pathname==='/api/unsubscribe'){await this.store.delete(id);return json({ok:true})}
+  if(!/^[\w-]{87}$/.test(sub.keys?.p256dh)||!/^[\w-]{22}$/.test(sub.keys?.auth))return json({},400)
+  if(await this.store.get(id))return json({ok:true})
+  if((await this.store.list({prefix:'device:'})).size>=35)return json({},503)
+  try{
+   const status=await this.notify(sub,'Alerts enabled. New Punjab bus reports will appear here.',origin)
+   if(status<200||status>=300)return json({},503)
+  }catch{return json({},503)}
+  await this.store.put(id,{sub,origin,since:Date.now(),seen:[]})
+  return json({ok:true})
+ }
+}
+export default {fetch(req,env){return env.STORE.getByName('punjab').fetch(req)}}

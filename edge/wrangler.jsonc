@@ -1,0 +1,7 @@
+{
+ "name":"prtc-alerts","main":"worker.js","compatibility_date":"2026-06-01",
+ "durable_objects":{"bindings":[{"name":"STORE","class_name":"Alerts"}]},
+ "migrations":[{"tag":"v1","new_sqlite_classes":["Alerts"]}],
+ "assets":{"directory":"public","binding":"ASSETS"},
+ "workers_dev":true
+}
