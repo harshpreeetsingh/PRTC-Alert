@@ -92,8 +92,55 @@ async function loadReports(){
 }
 $('#allUpdates').onclick=()=>showReports(true)
 $('#sourcesBtn').onclick=()=>list.scrollIntoView()
-$('.bell').onclick=()=>alert('Push notifications are not connected. Open this page to check reports.')
 $('#settings').onclick=()=>alert('Saved routes are stored only in this browser.')
 renderRoutes()
 loadReports()
 if('serviceWorker'in navigator&&location.protocol!=='file:')navigator.serviceWorker.register('./sw.js').catch(()=>{})
+
+const panel=$('#pushDialog'), message=$('#pushStatus'), toggle=$('#togglePush')
+$('#closePush').onclick=()=>panel.close()
+$('.bell').onclick=async()=>{
+  panel.showModal()
+  toggle.hidden=true
+  message.textContent='Checking availability…'
+  if(!window.isSecureContext||!('serviceWorker'in navigator)||!('PushManager'in window)||!('Notification'in window)){
+    message.textContent='Open over HTTPS. On iPhone or iPad, add this app to your Home Screen and open it from there (iOS 16.4+).'
+    return
+  }
+  try{
+    const reg=await navigator.serviceWorker.register('./sw.js')
+    const old=await reg.pushManager.getSubscription()
+    let key
+    if(!old){
+      const res=await fetch('./api/push',{cache:'no-store'})
+      key=(await res.json()).key
+      if(!key)throw Error()
+    }
+    toggle.hidden=false
+    toggle.textContent=old?'Turn off':'Enable'
+    message.textContent=old?'Punjab-wide alerts are on.':'Get unverified Punjab bus reports, even when the app is closed. We store a device subscription until you turn this off. Saved routes stay on your phone.'
+    toggle.onclick=async()=>{
+      toggle.disabled=true
+      let sub=old
+      try{
+        if(!old){
+          if(await Notification.requestPermission()!=='granted'){
+            message.textContent='Allow notifications in device settings to receive alerts.'
+            return
+          }
+          sub=await reg.pushManager.subscribe({userVisibleOnly:true,applicationServerKey:key})
+        }
+        const res=await fetch(old?'./api/unsubscribe':'./api/subscribe',{
+          method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify(sub)
+        })
+        if(!res.ok)throw Error()
+        if(old)await old.unsubscribe()
+        message.textContent=old?'Alerts turned off.':'Alerts enabled for new reports.'
+        toggle.hidden=true
+      }catch{
+        if(!old&&sub)await sub.unsubscribe().catch(()=>{})
+        message.textContent='Could not update alerts. Check connectivity and retry.'
+      }finally{toggle.disabled=false}
+    }
+  }catch{message.textContent='Push is unavailable on this server. Check the reports here instead.'}
+}

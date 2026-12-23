@@ -11,6 +11,11 @@ ASSETS = {
     '/manifest.webmanifest':'application/manifest+json', '/icon.svg':'image/svg+xml'
 }
 
+import push, time, threading
+from collections import deque
+writes = deque()
+lock = threading.Lock()
+
 class Handler(BaseHTTPRequestHandler):
     timeout=10
 
@@ -23,7 +28,38 @@ class Handler(BaseHTTPRequestHandler):
 
     def send_json(self, data, status=200):
         raw=json.dumps(data).encode(); self.send_response(status); self.send_header('Content-Type','application/json'); self.send_header('Content-Length',str(len(raw))); self.end_headers(); self.wfile.write(raw)
+    def do_POST(self):
+        if self.path not in ('/api/subscribe','/api/unsubscribe'):
+            return self.send_error(404)
+        if not push.config()[0] or self.headers.get('Origin') != push.config()[0]:
+            return self.send_error(403)
+        if self.headers.get_content_type() != 'application/json':
+            return self.send_error(415)
+        with lock:
+            now = time.monotonic()
+            while writes and writes[0] < now-60:
+                writes.popleft()
+            if len(writes)>=60:
+                return self.send_error(429)
+            writes.append(now)
+        try:
+            size=int(self.headers.get('Content-Length','0'))
+            if not 0<size<=4096:
+                return self.send_error(413)
+            push.public_key()
+            push.update(json.loads(self.rfile.read(size)),self.path=='/api/unsubscribe')
+        except (ValueError,RecursionError):
+            return self.send_error(400)
+        except (OSError,ImportError,push.sqlite3.Error):
+            return self.send_error(503)
+        self.send_json({'ok':True})
+
     def do_GET(self):
+        if self.path=='/api/push':
+            try:
+                return self.send_json({'key':push.public_key() if push.config()[0] else None})
+            except (OSError,ValueError,ImportError):
+                return self.send_json({'key':None},503)
         parsed=urllib.parse.urlparse(self.path)
         if parsed.path == '/api/health': return self.send_json({'ok':True,'service':'prtc-alert'})
         if parsed.path == '/api/incidents':

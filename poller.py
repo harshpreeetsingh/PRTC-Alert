@@ -56,6 +56,12 @@ def poll():
     (ROOT/'incidents.tmp').write_text(json.dumps({'updated':now,'incidents':items},ensure_ascii=False,indent=2))
     (ROOT/'incidents.tmp').replace(ROOT/'incidents.json')
     print('saved',len(items),'incidents')
+    import push
+    if push.config()[0]:
+        try:
+            push.send(items)
+        except Exception as exc:
+            print('Push batch failed',type(exc).__name__)
 if __name__=='__main__':
     interval=max(1800,int(__import__('os').environ.get('PRTC_POLL_SECONDS','3600')))
     while True:

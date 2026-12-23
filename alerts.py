@@ -27,14 +27,15 @@ def native(path=Path('sent.json')):
     poller.poll()
     snapshot = json.loads((poller.ROOT/'incidents.json').read_text())
     candidates = list(recent(snapshot['incidents']))
-    seen = set(json.loads(path.read_text())) if path.exists() else set()
+    history = json.loads(path.read_text()) if path.exists() else []
+    seen = set(history)
     new = [i for i in candidates if i['id'] not in seen]
     topic = os.environ['NTFY_TOPIC']
     if not re.fullmatch(r'[a-zA-Z0-9_-]{32,64}', topic):
         raise ValueError('Invalid notification configuration')
     if new and path.exists():
         url = new[0]['original_url']
-        headers = {'Title':'PRTC Alert', 'Cache':'no'}
+        headers = {'Title':'PRTC Alert'}
         if re.fullmatch(r'https://news\.google\.com/[!-~]{1,1500}', url):
             headers['Click'] = url
         request = Request('https://ntfy.sh/'+topic, digest(new).encode(), headers)
@@ -44,7 +45,7 @@ def native(path=Path('sent.json')):
         print('Sent one digest')
     else:
         print('Baseline recorded' if not path.exists() else 'No new reports')
-    path.write_text(json.dumps(sorted(seen | {i['id'] for i in candidates})[-2000:]))
+    path.write_text(json.dumps((history + [i['id'] for i in new])[-2000:]))
 
 if __name__ == '__main__':
     native()

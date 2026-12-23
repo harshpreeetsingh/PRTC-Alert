@@ -3,3 +3,6 @@ incidents.json
 incidents.tmp
 __pycache__/
 sent.json
+.push/
+*.pem
+*.sqlite*

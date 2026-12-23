@@ -4,9 +4,34 @@ A simple app for Punjab commuters. It lists news reports about PRTC, PUNBUS and 
 
 ## How it works
 
-The poller reads Google News RSS searches. The app shows the latest successful snapshot and source links, with a warning after two hours. A static preview has no feed. Saved routes stay in this browser. Native push, automatic verification and route-specific delivery are not implemented. Run `python3 test_alert.py` for the offline checks.
+The poller reads Google News RSS searches. The app shows the latest successful snapshot and source links, with a warning after two hours. A static preview has no feed. Saved routes stay in this browser. Alerts cover all Punjab. Route-specific delivery and automatic verification are not implemented. Run `python3 test_alert.py` for the offline checks.
 
-## Run the MVP
+## Phone alerts
+
+For personal alerts on Android or iOS, install [ntfy](https://ntfy.sh/), subscribe to the same high-entropy topic as the repository secret NTFY_TOPIC on ntfy.sh, and allow notifications. The topic acts like a password. Anyone with it can publish or read messages. Only public news belongs here. The service can temporarily cache messages for offline delivery. Unsubscribe in ntfy to stop.
+
+For your own fork, generate a random topic with `python3 -c "import secrets; print(secrets.token_hex(24))"` and set that Actions secret. Enable the Punjab bus alerts workflow and run it once to establish a baseline. It checks twice an hour, subject to Actions delays and availability. It sends one digest per batch of new matching headlines from the last 12 hours. Deduplication uses article IDs in the Actions cache. Cache eviction resets the baseline. Check the workflow after extended repository inactivity.
+
+## Installed web app alerts
+
+Use Python 3.12 and a single HTTPS origin. Install dependencies and generate the server key once on persistent storage shared by both processes.
+
+```bash
+python3 -m pip install -r requirements.txt
+export PUSH_DIR="$HOME/.prtc-push"
+export PUSH_ORIGIN="https://your-domain.example"
+python3 push.py
+python3 poller.py &
+python3 api.py
+```
+
+Serve the API and site at the origin root behind HTTPS. In Docker mount a writable persistent directory for UID 1000, set both variables, and initialize the key there before startup. Leave PUSH_ORIGIN unset on ephemeral hosts. Keep the directory private. It contains the VAPID key and device endpoints. Back it up securely. Losing it requires subscribers to opt in again.
+
+Tap the bell to enable or disable Web Push. On iPhone or iPad 16.4+, add the site to the Home Screen and launch it there first. New matching reports published after opt-in trigger notifications. Expired endpoints are removed on 404 or 410. For a small private deployment only, capped at 500 subscriptions. A static preview cannot register subscriptions.
+
+Run `python3 -m unittest test_alert test_push` with dependencies installed. Delivery tests mock outbound services.
+
+## Run locally
 
 ```bash
 cd PRTC-Alert
