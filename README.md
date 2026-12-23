@@ -1,5 +1,7 @@
 # PRTC Alert
 
+[Live demo](https://prtc-alerts.kindly-snowboard.workers.dev/)
+
 A simple app for Punjab commuters. It lists news reports about PRTC, PUNBUS and Punjab Roadways disruptions.
 
 ## How it works
