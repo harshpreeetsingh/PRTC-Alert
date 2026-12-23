@@ -6,13 +6,17 @@ A simple app for Punjab commuters. It lists news reports about PRTC, PUNBUS and 
 
 The poller reads Google News RSS searches. The app shows the latest successful snapshot and source links, with a warning after two hours. A static preview has no feed. Saved routes stay in this browser. Alerts cover all Punjab. Route-specific delivery and automatic verification are not implemented. Run `python3 test_alert.py` for the offline checks.
 
-## Phone alerts
+## Phone alerts without a separate app
 
-For personal alerts on Android or iOS, install [ntfy](https://ntfy.sh/), subscribe to the same high-entropy topic as the repository secret NTFY_TOPIC on ntfy.sh, and allow notifications. The topic acts like a password. Anyone with it can publish or read messages. Only public news belongs here. The service can temporarily cache messages for offline delivery. Unsubscribe in ntfy to stop.
+Open the hosted site and tap **Alerts → Enable**. Accept notifications on this device. On iOS 16.4+ open Safari, choose Share → Add to Home Screen, and launch that icon first. On Android, use Chrome. The server sends a welcome push before storing a subscription. Use Alerts → Turn off to remove it.
 
-For your own fork, generate a random topic with `python3 -c "import secrets; print(secrets.token_hex(24))"` and set that Actions secret. Enable the Punjab bus alerts workflow and run it once to establish a baseline. It checks twice an hour, subject to Actions delays and availability. It sends one digest per batch of new matching headlines from the last 12 hours. Deduplication uses article IDs in the Actions cache. Cache eviction resets the baseline. Check the workflow after extended repository inactivity.
+The GitHub workflow checks every half hour subject to scheduling delays. It sends the public report snapshot to a Cloudflare Worker. A Durable Object keeps the last feed, a VAPID key, and subscriptions. No account, phone number or saved route is required. The pilot supports 35 subscriptions. Notifications cover new matching headlines published in the last 12 hours after opt-in. Verify reports with your depot.
 
-## Installed web app alerts
+## Cloudflare setup
+
+In edge run `npm ci`, `node test.mjs`, `sh prepare.sh`, then `npx wrangler deploy`. Set FEED_SECRET to the same high-entropy value in Worker secrets and GitHub Actions secrets. Set the Actions variable PUSH_ORIGIN to the HTTPS Worker origin without a trailing slash. Run Punjab bus alerts once to populate the feed. Keep the same hostname and Durable Object when updating. New origins require new consent. Do not publish subscription endpoints or credentials.
+
+## Alternative self-hosted Python setup
 
 Use Python 3.12 and a single HTTPS origin. Install dependencies and generate the server key once on persistent storage shared by both processes.
 

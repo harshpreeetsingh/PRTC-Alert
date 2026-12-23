@@ -24,7 +24,7 @@ def publish():
     while len(json.dumps(snapshot).encode())>110000:
         compact.pop()
     req=Request(os.environ['PUSH_ORIGIN']+'/api/feed',json.dumps(snapshot).encode(),
-                {'Content-Type':'application/json','Authorization':'Bearer '+os.environ['FEED_SECRET']})
+                {'User-Agent':'PRTC-Alert-Feed/1.0 (+https://github.com/harshpreeetsingh/PRTC-Alert)','Content-Type':'application/json','Authorization':'Bearer '+os.environ['FEED_SECRET']})
     with build_opener(NoRedirect).open(req,timeout=120) as res:
         result=json.load(res)
         if not result.get('ok'):

@@ -103,6 +103,7 @@ $('.bell').onclick=async()=>{
   panel.showModal()
   toggle.hidden=true
   message.textContent='Checking availability…'
+  if(/iPhone|iPad|iPod/.test(navigator.userAgent)&&!navigator.standalone){message.textContent='In Safari tap Share → Add to Home Screen. Open PRTC Alert from there and tap Alerts again to enable notifications.';return}
   if(!window.isSecureContext||!('serviceWorker'in navigator)||!('PushManager'in window)||!('Notification'in window)){
     message.textContent='Open over HTTPS. On iPhone or iPad, add this app to your Home Screen and open it from there (iOS 16.4+).'
     return
