@@ -99,9 +99,20 @@ if('serviceWorker'in navigator&&location.protocol!=='file:')navigator.serviceWor
 
 const panel=$('#pushDialog'), message=$('#pushStatus'), toggle=$('#togglePush')
 $('#closePush').onclick=()=>panel.close()
+const testPush=document.createElement('button')
+testPush.textContent='Send test'
+testPush.hidden=true
+toggle.before(testPush)
+let received=false
+navigator.serviceWorker?.addEventListener('message',event=>{
+  if(event.data?.type!=='prtc-notified'||event.origin!==location.origin)return
+  received=true
+  if(panel.open)message.textContent=event.data.test?'Test notification received on this device.':'Notification received on this device.'
+})
 $('.bell').onclick=async()=>{
   panel.showModal()
   toggle.hidden=true
+  testPush.hidden=true
   message.textContent='Checking availability…'
   if(/iPhone|iPad|iPod/.test(navigator.userAgent)&&!navigator.standalone){message.textContent='In Safari tap Share → Add to Home Screen. Open PRTC Alert from there and tap Alerts again to enable notifications.';return}
   if(!window.isSecureContext||!('serviceWorker'in navigator)||!('PushManager'in window)||!('Notification'in window)){
@@ -120,11 +131,25 @@ $('.bell').onclick=async()=>{
     toggle.hidden=false
     toggle.textContent=old?'Turn off':'Enable'
     message.textContent=old?'Punjab-wide alerts are on.':'Get unverified Punjab bus reports, even when the app is closed. We store a device subscription until you turn this off. Saved routes stay on your phone.'
+    testPush.hidden=!old
+    testPush.onclick=async()=>{
+      testPush.disabled=toggle.disabled=true
+      received=false
+      message.textContent='Sending a test notification…'
+      try{
+        const res=await fetch('./api/test',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify(old)})
+        if(!received)message.textContent=res.ok?'Test sent. Waiting for device confirmation…':
+          res.status===429?'Wait a minute before testing again.':
+          res.status===404?'Turn alerts off and enable them again to reconnect.':'Could not send a test. Try again later.'
+      }catch{message.textContent='Check your connection and try again.'}
+      finally{testPush.disabled=toggle.disabled=false}
+    }
     toggle.onclick=async()=>{
       toggle.disabled=true
       let sub=old
       try{
         if(!old){
+          received=false
           if(await Notification.requestPermission()!=='granted'){
             message.textContent='Allow notifications in device settings to receive alerts.'
             return
@@ -134,10 +159,14 @@ $('.bell').onclick=async()=>{
         const res=await fetch(old?'./api/unsubscribe':'./api/subscribe',{
           method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify(sub)
         })
-        if(!res.ok)throw Error()
+        if(!res.ok){
+          const detail=await res.json().catch(()=>({}))
+          console.warn('PRTC notification registration',res.status,detail.error,detail.status,detail.reason)
+          throw Error()
+        }
         if(old)await old.unsubscribe()
-        message.textContent=old?'Alerts turned off.':'Alerts enabled for new reports.'
-        toggle.hidden=true
+        message.textContent=old?'Alerts turned off.':received?'Notification received on this device.':'Alerts enabled for new reports.'
+        testPush.hidden=toggle.hidden=true
       }catch{
         if(!old&&sub)await sub.unsubscribe().catch(()=>{})
         message.textContent='Could not update alerts. Check connectivity and retry.'
