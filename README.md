@@ -10,11 +10,11 @@ The poller reads Google News RSS searches. The app shows the latest successful s
 
 Open the hosted site and tap **Alerts → Enable**. Accept notifications on this device. On iOS 16.4+ open Safari, choose Share → Add to Home Screen, and launch that icon first. On Android, use Chrome. The server sends a welcome push before storing a subscription. Use Alerts → Turn off to remove it.
 
-The GitHub workflow checks every half hour subject to scheduling delays. It sends the public report snapshot to a Cloudflare Worker. A Durable Object keeps the last feed, a VAPID key, and subscriptions. No account, phone number or saved route is required. The pilot supports 35 subscriptions. Notifications cover new matching headlines published in the last 12 hours after opt-in. Verify reports with your depot.
+The GitHub workflow checks every half hour subject to scheduling delays. The Worker checks the public-feed branch every five minutes for the latest report snapshot. A Durable Object keeps the last feed, a VAPID key, and subscriptions. No account, phone number or saved route is required. The pilot supports 35 subscriptions. Notifications cover new matching headlines published in the last 12 hours after opt-in. Verify reports with your depot.
 
 ## Cloudflare setup
 
-In edge run `npm ci`, `node test.mjs`, `sh prepare.sh`, then `npx wrangler deploy`. Set FEED_SECRET to the same high-entropy value in Worker secrets and GitHub Actions secrets. Set the Actions variable PUSH_ORIGIN to the HTTPS Worker origin without a trailing slash. Run Punjab bus alerts once to populate the feed. Keep the same hostname and Durable Object when updating. New origins require new consent. Do not publish subscription endpoints or credentials.
+In edge run `npm ci`, `node test.mjs`, `sh prepare.sh`, then `npx wrangler deploy`. If forking, change the public-feed repository URL in worker.js. Allow the workflow to write the public-feed branch. Run Punjab bus alerts once to populate the feed. Keep the same hostname and Durable Object when updating. New origins require new consent. Do not publish subscription endpoints or credentials.
 
 ## Alternative self-hosted Python setup
 

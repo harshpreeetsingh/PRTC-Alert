@@ -19,13 +19,24 @@ export class Alerts extends DurableObject {
     this.vapid={publicKey:b64(await crypto.subtle.exportKey('raw',keys.publicKey)),privateKey:(await crypto.subtle.exportKey('jwk',keys.privateKey)).d}
     await this.store.put('vapid',this.vapid)
    }
-   await this.store.deleteAlarm()
+   if(!await this.store.getAlarm())await this.store.setAlarm(Date.now()+1500)
   })
  }
  async notify(sub,data,origin){
   const init=await buildPushPayload({data,options:{ttl:3600}},sub,{...this.vapid,subject:origin})
   const res=await fetch(sub.endpoint,{...init,redirect:'error',signal:AbortSignal.timeout(6000)})
   return res.status
+ }
+ async alarm(){
+  await this.store.setAlarm(Date.now()+300000)
+  const url='https://raw.githubusercontent.com/harshpreeetsingh/PRTC-Alert/public-feed/reports.json'
+  const res=await fetch(url,{signal:AbortSignal.timeout(10000)})
+  if(!res.ok)throw Error('Could not load published reports')
+  const snapshot=await res.json()
+  if(!Array.isArray(snapshot.incidents)||snapshot.incidents.length>50||
+     !(Math.abs(Date.now()-Date.parse(snapshot.updated))<7200000))return
+  const current=await this.store.get('news')
+  if(!current||Date.parse(snapshot.updated)>=Date.parse(current.updated))await this.deliver(snapshot)
  }
  async deliver(snapshot){
   await this.store.put('news',snapshot)
@@ -45,13 +56,6 @@ export class Alerts extends DurableObject {
  }
  async fetch(req){
   const {pathname,origin}=new URL(req.url)
-  if(pathname==='/api/feed'&&req.method==='POST'){
-   if(!this.env.FEED_SECRET||req.headers.get('Authorization')!=='Bearer '+this.env.FEED_SECRET)return json({},403)
-   const snapshot=await req.json()
-   if(!Array.isArray(snapshot.incidents)||snapshot.incidents.length>50||!(Math.abs(Date.now()-Date.parse(snapshot.updated))<1800000))return json({},400)
-   await this.deliver(snapshot)
-   return json({ok:true,count:snapshot.incidents.length})
-  }
   if(req.method==='GET'){
    if(pathname==='/api/push')return json({key:this.vapid.publicKey})
    if(pathname==='/api/incidents'){
