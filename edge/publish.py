@@ -20,9 +20,19 @@ def publish():
     Path("reports.json").write_text(json.dumps(snapshot))
     print('Prepared',len(compact),'reports')
 
+def refresh():
+    import poller
+    if not poller.poll():
+        print("::warning::All feeds unavailable. Leaving public-feed unchanged.")
+        return False
+    publish()
+    return True
+
 if __name__=='__main__':
     import sys
     sys.path.insert(0,str(Path(__file__).resolve().parents[1]))
-    import poller
-    poller.poll()
-    publish()
+    import os
+    updated = refresh()
+    if os.getenv("GITHUB_OUTPUT"):
+        with open(os.environ["GITHUB_OUTPUT"], "a") as output:
+            print(f"updated={str(updated).lower()}", file=output)

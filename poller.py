@@ -51,7 +51,7 @@ def poll():
             area=districts(title+' '+desc); seen[link]={'id':'news-'+sha256(link.encode()).hexdigest()[:24],'title':title,'summary':impact(title,desc)+'. Source report: '+(desc[:220] if desc else title),'state':'reported','impact':impact(title,desc),'districts':area or ['Punjab'],'published':published,'checked':now,'sources':[{'name':source,'url':link,'type':'news'}],'confidence':0.45,'original_url':link}
     if not successful:
         print('No usable feeds. Keeping last successful snapshot.')
-        return
+        return False
     items=sorted(seen.values(),key=lambda x:x['published'],reverse=True)[:50]
     (ROOT/'incidents.tmp').write_text(json.dumps({'updated':now,'incidents':items},ensure_ascii=False,indent=2))
     (ROOT/'incidents.tmp').replace(ROOT/'incidents.json')
@@ -62,6 +62,8 @@ def poll():
             push.send(items)
         except Exception as exc:
             print('Push batch failed',type(exc).__name__)
+    return True
+
 if __name__=='__main__':
     interval=max(1800,int(__import__('os').environ.get('PRTC_POLL_SECONDS','3600')))
     while True:

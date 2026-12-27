@@ -6,6 +6,17 @@ from urllib.error import HTTPError
 import api, poller
 
 class AlertTests(unittest.TestCase):
+    def test_publish_only_after_successful_poll(self):
+        from edge import publish
+        with tempfile.TemporaryDirectory() as temp, patch.object(poller, 'ROOT', Path(temp)), \
+                patch.object(poller, 'QUERIES', ['test']), patch.object(publish, 'publish') as write:
+            with patch.object(poller, 'get', side_effect=TimeoutError):
+                self.assertFalse(publish.refresh())
+            write.assert_not_called()
+            with patch.object(poller, 'get', return_value=b'<rss><channel/></rss>'):
+                self.assertTrue(publish.refresh())
+            write.assert_called_once_with()
+
     def test_snapshot(self):
         with tempfile.TemporaryDirectory() as temp, patch.object(poller,'ROOT',Path(temp)), patch.object(poller,'QUERIES',['test']):
             xml=b'<rss><channel><item><title>PRTC update</title><link>https://example.com/news</link><pubDate>Tue, 22 Dec 2026 10:00:00 GMT</pubDate></item></channel></rss>'
