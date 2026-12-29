@@ -72,3 +72,7 @@ The next worker reads RSS, official notices and approved public feeds into the i
 - Show alternatives such as private buses, trains or nearby depots when confidence is high.
 
 The app informs people about travel disruption. It does not represent PRTC or any union.
+
+## Community
+
+[Join the Discord](https://discord.gg/yzRuSd8bgT) for setup help, troubleshooting and ideas. Mention **PRTC-Alert** in **#app-support**. Use GitHub Issues for reproducible bugs and report security concerns privately.
